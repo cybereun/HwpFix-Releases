@@ -1,0 +1,27 @@
+name: Publish HwpFix
+on:
+  push:
+    branches: ['incoming/v*']
+permissions:
+  contents: write
+concurrency: publish-hwpfix
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify files and publish the Windows release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME#incoming/}"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          sha256sum --check --strict SHA256SUMS
+          unzip -tq HwpFix-win.zip
+          test -s HwpFix-Setup.exe
+          test -s notes.md
+          gh release create "$tag" --target main --title "HwpFix $tag" --notes-file notes.md HwpFix-Setup.exe HwpFix-win.zip
+          gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$GITHUB_REF_NAME"
